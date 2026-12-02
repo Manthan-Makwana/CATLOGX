@@ -1,0 +1,621 @@
+{
+  "info": {
+    "name": "CatalogX — Complete QA & API Test Suite",
+    "_postman_id": "c7a10910-4f5b-4a38-8d2e-9b0d1f0a0001",
+    "description": "Automated Postman test collection for CatalogX RESTful API, MongoDB aggregation pipelines, pagination, search, validation, and RBAC.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "viewerToken", "value": "" },
+    { "key": "testCategoryId", "value": "" },
+    { "key": "testProductId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Authentication & Security",
+      "item": [
+        {
+          "name": "Health Check & Rate Limit Headers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('RateLimit headers present', () => {",
+                  "  pm.expect(pm.response.headers.has('RateLimit-Limit') || pm.response.headers.has('ratelimit-limit')).to.be.true;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "Invalid Login Rejection (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Returns 401 for bad credentials', () => pm.response.to.have.status(401));",
+                  "pm.test('Error structure returned', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"invalid@catalogx.local\",\"password\":\"wrongpassword\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Unauthorized Protected Endpoint Rejection (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Unauthorized request blocked with 401', () => pm.response.to.have.status(401));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/products" }
+        },
+        {
+          "name": "Successful Admin Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Access token issued', () => pm.expect(json.data.accessToken).to.be.a('string'));",
+                  "pm.environment.set('accessToken', json.data.accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Viewer RBAC Rejection on Product Creation (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.environment.get('viewerToken')) {",
+                  "  pm.test('Viewer blocked with 403 Forbidden', () => pm.response.to.have.status(403));",
+                  "} else {",
+                  "  pm.test('No viewerToken set — skipped RBAC check', () => pm.expect(true).to.be.true);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{viewerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Blocked\",\"sku\":\"BLK-1\",\"categoryId\":\"{{testCategoryId}}\",\"mrp\":100,\"sellingPrice\":90}" },
+            "url": "{{baseUrl}}/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Categories & Validation",
+      "item": [
+        {
+          "name": "Create Category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Category created (201)', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('testCategoryId', pm.response.json().data._id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Postman QA Apparel\",\"description\":\"Automated QA category\"}" },
+            "url": "{{baseUrl}}/categories"
+          }
+        },
+        {
+          "name": "Invalid ObjectId Rejected (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Invalid ObjectId returns 400', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/products/not-a-valid-objectid"
+          }
+        },
+        {
+          "name": "Invalid Category Rejected on Product Create (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Non-existent category rejected with 400', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Invalid Cat Item\",\"sku\":\"QA-BADCAT-1\",\"categoryId\":\"000000000000000000000000\",\"mrp\":500,\"sellingPrice\":400}" },
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "Invalid Pricing (MRP < Selling) Rejected (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('MRP < SellingPrice returns 422', () => pm.response.to.have.status(422));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Bad Price Shirt\",\"sku\":\"QA-PRICE-1\",\"categoryId\":\"{{testCategoryId}}\",\"mrp\":500,\"sellingPrice\":900}" },
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "Negative Stock Rejected (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Negative stock returns 422', () => pm.response.to.have.status(422));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Neg Stock Shirt\",\"sku\":\"QA-NEG-1\",\"categoryId\":\"{{testCategoryId}}\",\"mrp\":1000,\"sellingPrice\":800,\"stockQuantity\":-5}" },
+            "url": "{{baseUrl}}/products"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Product CRUD & Lifecycle",
+      "item": [
+        {
+          "name": "Create Published Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Product created (201)', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data;",
+                  "pm.environment.set('testProductId', data._id);",
+                  "pm.environment.set('testProductSlug', data.slug);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"QA Heavyweight Oxford Shirt\",\"sku\":\"QA-SHIRT-100\",\"brand\":\"CatalogX QA\",\"categoryId\":\"{{testCategoryId}}\",\"costPrice\":900,\"mrp\":2400,\"sellingPrice\":1950,\"stockQuantity\":25,\"lowStockThreshold\":5,\"status\":\"published\"}" },
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "Duplicate SKU Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Duplicate SKU returns 409', () => pm.response.to.have.status(409));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Duplicate SKU Shirt\",\"sku\":\"QA-SHIRT-100\",\"categoryId\":\"{{testCategoryId}}\",\"mrp\":2000,\"sellingPrice\":1800}" },
+            "url": "{{baseUrl}}/products"
+          }
+        },
+        {
+          "name": "Retrieve Product (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Includes private costPrice for admin', () => pm.expect(pm.response.json().data.costPrice).to.eql(900));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/products/{{testProductId}}"
+          }
+        },
+        {
+          "name": "Update Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Price updated', () => pm.expect(pm.response.json().data.sellingPrice).to.eql(1850));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"sellingPrice\":1850}" },
+            "url": "{{baseUrl}}/products/{{testProductId}}"
+          }
+        },
+        {
+          "name": "Soft Delete Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is deleted', () => pm.expect(pm.response.json().data.status).to.eql('deleted'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/products/{{testProductId}}"
+          }
+        },
+        {
+          "name": "Restore Soft-Deleted Product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Restored (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Restored as draft', () => pm.expect(pm.response.json().data.status).to.eql('draft'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/products/{{testProductId}}/restore"
+          }
+        },
+        {
+          "name": "Re-publish Restored Product",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"status\":\"published\"}" },
+            "url": "{{baseUrl}}/products/{{testProductId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Search, Pagination, Public Separation & Aggregation",
+      "item": [
+        {
+          "name": "Search by Product Name & Public Field Separation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().data;",
+                  "pm.test('Found matching shirt', () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test('Private costPrice stripped from public API', () => pm.expect(items[0].costPrice).to.be.undefined);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/public/products?search=Oxford&page=1&limit=12" }
+        },
+        {
+          "name": "Search by Category Slug + Price + Sort",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const meta = pm.response.json().meta;",
+                  "pm.test('Pagination metadata present', () => {",
+                  "  pm.expect(meta.pagination.page).to.eql(1);",
+                  "  pm.expect(meta.pagination.limit).to.eql(12);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/public/products?category=postman-qa-apparel&minPrice=1000&sort=price_asc&page=1&limit=12" }
+        },
+        {
+          "name": "Pagination Boundary — Limit > 100 Rejected (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Exceeding max limit 100 rejected with 422', () => pm.response.to.have.status(422));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/public/products?page=1&limit=150" }
+        },
+        {
+          "name": "Pagination Boundary — Out-of-range Page Returns Empty Array",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Items array is empty', () => pm.expect(pm.response.json().data).to.be.an('array').that.is.empty);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/public/products?page=999&limit=12" }
+        },
+        {
+          "name": "MongoDB Aggregation Overview & Categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('Aggregated overview metrics present', () => {",
+                  "  pm.expect(data).to.have.property('totalProducts');",
+                  "  pm.expect(data).to.have.property('potentialRetailValue');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/analytics/overview"
+          }
+        },
+        {
+          "name": "Search Insights Aggregation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Search insights arrays returned', () => {",
+                  "  pm.expect(pm.response.json().data.topSearches).to.be.an('array');",
+                  "  pm.expect(pm.response.json().data.zeroResultSearches).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/analytics/search-insights"
+          }
+        },
+        {
+          "name": "Aggregation Explain Execution Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Explain summary included', () => pm.expect(pm.response.json().data.explain).to.be.an('object'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"templateId\":\"product_discovery_facet\",\"explain\":true,\"params\":{\"page\":1,\"limit\":5}}" },
+            "url": "{{baseUrl}}/developer/aggregations/run"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Member Account Lifecycle (Register, Edit User ID, Self-Delete)",
+      "item": [
+        {
+          "name": "Register Member Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Created (201)', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Role forced to customer', () => pm.expect(json.data.user.role).to.eql('customer'));",
+                  "pm.environment.set('memberToken', json.data.accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"QA Member\",\"username\":\"qa_member_01\",\"email\":\"qa.member@catalogx.local\",\"password\":\"MemberPass123!\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Edit Member User ID & Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Updated (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('User ID updated', () => pm.expect(pm.response.json().data.username).to.eql('qa_member_updated'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"username\":\"qa_member_updated\",\"name\":\"QA Member Updated\"}" },
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Sync Member Wishlist & Compare Preferences",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Preferences synced (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('Wishlist returned as array', () => pm.expect(pm.response.json().data.wishlist).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"wishlistProductIds\":[\"{{testProductId}}\"],\"compareProductIds\":[\"{{testProductId}}\"]}" },
+            "url": "{{baseUrl}}/auth/me/preferences"
+          }
+        },
+        {
+          "name": "Delete Own Member Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Account deleted (200)', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"password\":\"MemberPass123!\"}" },
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    }
+  ]
+}

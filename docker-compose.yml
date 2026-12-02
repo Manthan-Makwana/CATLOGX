@@ -1,0 +1,20 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - '5000:5000'
+    env_file:
+      - ./backend/.env
+    command: npm run dev
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - '5173:5173'
+    env_file:
+      - ./frontend/.env
+    command: npm run dev -- --host
+    depends_on:
+      - backend

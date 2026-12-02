@@ -1,0 +1,298 @@
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: 'Inter', system-ui, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Subtle 1.5% grain texture for editorial hero and authentication surfaces */
+.grain-surface {
+  position: relative;
+}
+
+.grain-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.015;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  z-index: 1;
+}
+
+/* Editorial animated vermilion underline link */
+.editorial-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-accent);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.875rem;
+}
+
+.editorial-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  background-color: var(--color-accent);
+  transform: scaleX(0.35);
+  transform-origin: left;
+  transition: transform var(--motion-standard) var(--ease-editorial);
+}
+
+.editorial-link:hover::after,
+.editorial-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-foreground);
+}
+
+/* Theme-aware brand logo switching (black logo on light/white background, white logo on dark/black background) */
+:root:not([data-theme='light']) .brand-logo-light {
+  display: none;
+}
+
+[data-theme='light'] .brand-logo-dark {
+  display: none;
+}
+
+/* Animated Back-to-Top button */
+.back-to-top-btn {
+  width: 152px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
+  background-color: var(--color-card);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.35);
+}
+
+.back-to-top-btn > div,
+.back-to-top-btn > svg {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+
+.back-to-top-btn > div {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding-left: 12px;
+  padding-right: 34px;
+}
+
+.back-to-top-btn::before {
+  content: '';
+  position: absolute;
+  height: 2px;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: bottom right;
+  background: var(--color-accent);
+  transition: transform 0.25s ease-out;
+}
+
+.back-to-top-btn:hover::before {
+  transform: scaleX(1);
+  transform-origin: bottom left;
+}
+
+.back-to-top-btn .clone > *,
+.back-to-top-btn .text > * {
+  opacity: 1;
+  font-family: 'Inter Tight', 'Inter', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  transition: 0.2s;
+  margin-left: 4px;
+}
+
+.back-to-top-btn .clone > * {
+  transform: translateY(60px);
+}
+
+.back-to-top-btn:hover .clone > * {
+  opacity: 1;
+  transform: translateY(0px);
+  transition: all 0.2s cubic-bezier(0.215, 0.61, 0.355, 1) 0s;
+}
+
+.back-to-top-btn:hover .text > * {
+  opacity: 1;
+  transform: translateY(-60px);
+  transition: all 0.2s cubic-bezier(0.215, 0.61, 0.355, 1) 0s;
+}
+
+.back-to-top-btn:hover .clone > :nth-child(1) {
+  transition-delay: 0.15s;
+}
+
+.back-to-top-btn:hover .clone > :nth-child(2) {
+  transition-delay: 0.2s;
+}
+
+.back-to-top-btn:hover .clone > :nth-child(3) {
+  transition-delay: 0.25s;
+}
+
+.back-to-top-btn svg {
+  width: 20px;
+  height: 20px;
+  right: 12px;
+  top: 50%;
+  color: var(--color-accent);
+  transform: translateY(-50%) rotate(-50deg);
+  transition: 0.2s ease-out;
+}
+
+.back-to-top-btn:hover svg {
+  transform: translateY(-50%) rotate(-90deg);
+}
+
+/* Scoped Uiverse animated Delete button (smart-emu-83) */
+.cx-uiverse-delete-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background-color: rgb(20, 20, 20);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.164);
+  cursor: pointer;
+  transition-duration: 0.3s;
+  overflow: hidden;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cx-uiverse-delete-icon {
+  width: 12px;
+  transition-duration: 0.3s;
+}
+
+.cx-uiverse-delete-icon path {
+  fill: white;
+}
+
+.cx-uiverse-delete-btn:hover:not(:disabled) {
+  width: 140px;
+  border-radius: 50px;
+  border-color: rgb(255, 69, 69);
+  transition-duration: 0.3s;
+  background-color: rgb(255, 69, 69);
+  align-items: center;
+}
+
+.cx-uiverse-delete-btn:hover:not(:disabled) .cx-uiverse-delete-icon {
+  width: 50px;
+  transition-duration: 0.3s;
+  transform: translateY(60%);
+}
+
+.cx-uiverse-delete-btn::before {
+  position: absolute;
+  top: -20px;
+  content: attr(data-label);
+  color: white;
+  transition-duration: 0.3s;
+  font-size: 2px;
+  white-space: nowrap;
+}
+
+.cx-uiverse-delete-btn:hover:not(:disabled)::before {
+  font-size: 13px;
+  opacity: 1;
+  transform: translateY(30px);
+  transition-duration: 0.3s;
+}
+
+.cx-uiverse-delete-btn--sm {
+  width: 38px;
+  height: 38px;
+}
+
+.cx-uiverse-delete-btn--sm .cx-uiverse-delete-icon {
+  width: 11px;
+}
+
+.cx-uiverse-delete-btn--sm:hover:not(:disabled) {
+  width: 112px;
+}
+
+.cx-uiverse-delete-btn--sm:hover:not(:disabled) .cx-uiverse-delete-icon {
+  width: 38px;
+  transform: translateY(58%);
+}
+
+.cx-uiverse-delete-btn--sm:hover:not(:disabled)::before {
+  font-size: 12px;
+  transform: translateY(25px);
+}
